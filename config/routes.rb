@@ -11,4 +11,9 @@ Rails.application.routes.draw do
 
   # Defines the root path route ("/")
   root "pages#home"
+
+  namespace :api do
+    get "campaign", to: "campaigns#show"
+    resources :donations, only: %i[index create]
+  end
 end
