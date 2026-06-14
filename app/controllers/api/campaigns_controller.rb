@@ -7,14 +7,8 @@ module Api
         raised_clp: campaign.raised_clp,
         progress: campaign.progress,
         status: campaign.status,
-        donations_count: campaign.donations.where(label: "in_campaign").count
+        donations_count: campaign.donations.where(label: Donation::LABELS.first).count
       }
-    end
-
-    private
-
-    def current_campaign
-      Campaign.order(:created_at).first!
     end
   end
 end

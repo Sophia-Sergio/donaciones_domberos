@@ -1,12 +1,12 @@
 module Api
   class DonationsController < BaseController
     def index
-      donations = Donation.where(label: "in_campaign").order(created_at: :desc).limit(50)
+      donations = Donation.where(label: Donation::LABELS.first).order(created_at: :desc).limit(50)
       render json: donations.map(&:as_feed_json)
     end
 
     def create
-      campaign = Campaign.order(:created_at).first!
+      campaign = current_campaign
       donation = campaign.donations.new(donation_params)
       if donation.save
         render json: {

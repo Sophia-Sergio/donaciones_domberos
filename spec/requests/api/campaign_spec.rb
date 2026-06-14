@@ -14,4 +14,9 @@ RSpec.describe "GET /api/campaign" do
     expect(body["progress"]).to eq(0.5)
     expect(body["status"]).to eq("active")
   end
+
+  it "returns 404 when no campaign exists" do
+    get "/api/campaign"
+    expect(response).to have_http_status(:not_found)
+  end
 end
