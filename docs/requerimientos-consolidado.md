@@ -50,7 +50,6 @@ Se conservan los códigos RF-01…RF-14 del documento de cotización y se agrega
 | Código | Requerimiento | Origen | Notas |
 |---|---|---|---|
 | **RF-02** | **Vía 1 — Inmediata (online):** débito RedCompra, crédito (Visa/Mastercard/Amex), prepago (MACH, FAN, Cuenta RUT) y Mercado Pago, a través de pasarela **Webpay Plus y/o Flow + Mercado Pago**. Manejo de aprobado / rechazado (sin cargo, con reintento) / pendiente (pantalla de espera). | Req. + Spec | ⚠️ Pasarela: Req. indica Webpay/Flow+MP; Spec habla solo de MP. Se adopta Webpay+Flow+MP. Gem `transbank-sdk` para Webpay. |
-| **RF-03** | **Donación recurrente mensual** (suscripción mensual vía Webpay). | Req. | Webpay Oneclick / suscripciones. Job mensual de cobro (Sidekiq/GoodJob). |
 | **RF-06** | **Vía 2 — Transferencia bancaria:** el portal entrega datos de la cuenta corriente exclusiva → donante transfiere y envía comprobante a `donaciones@bomberosquilpue.cl` → CBQ concilia (carga Excel en panel) → registro y publicación en feed. | Req. + Spec | ⚠️ Plazo de conciliación: Req. **24 h hábiles** vs Spec **72 h hábiles**. Contador automático desde validación. |
 | **RF-08** | **Vía 3 — Empresas Ley 21.440:** captura de datos tributarios → validación → emisión de **certificado de donación SII** (PDF con folio único) dentro de 24 h. Sin límite de monto. | Req. + Spec | PDF generado por job; folio único + firma digital (ver RF-13/seguridad). |
 | **RF-15** | **Multi-donaciones:** una misma persona/empresa puede donar N veces; cada aporte se registra de forma independiente con número secuencial. | Spec | BD debe rastrear `donor_id` + `donation_number` secuencial. |
@@ -85,7 +84,7 @@ Se conservan los códigos RF-01…RF-14 del documento de cotización y se agrega
 
 | Código | Requerimiento | Origen | Notas |
 |---|---|---|---|
-| **RF-20** | Integraciones externas: **Mercado Pago** (webhook + sandbox con 20+ transacciones de prueba), **Google Data Studio / Looker Studio** (dashboard automático actualizado ≤ 2 h), **Meta Ads Pixel** (eventos: Lead, checkout iniciado, compra), **Chatbot** (CBQ crea contenido, proveedor integra). | Spec | Webhooks entrantes manejados por controladores Rails dedicados; sincronizaciones por cron jobs. |
+| **RF-20** | Integraciones externas: **Mercado Pago** (webhook + sandbox con 20+ transacciones de prueba), **Google Data Studio / Looker Studio** (dashboard automático actualizado ≤ 2 h), **Meta Ads Pixel** (eventos: Lead, checkout iniciado, compra). | Spec | Webhooks entrantes manejados por controladores Rails dedicados; sincronizaciones por cron jobs. El **chatbot** queda **fuera de alcance** (ver Sección 11). |
 
 ### 2.6 Cumplimiento y legal
 
@@ -126,7 +125,6 @@ Referencia de implementación: `02-codigo-fuente/scene.jsx`.
 **Secundarios:**
 - **Condominio:** flujo principal + beneficios comunitarios (capacitación autocuidado, plaqueta, visita guiada).
 - **Empresa:** Ley 21.440, certificado SII en 24 h, logo en el sitio.
-- **Recurrente:** aporte mensual vía Webpay.
 - **Escéptico:** Hero → FAQ → transparencia → donación.
 
 ---
@@ -151,7 +149,7 @@ Referencia de implementación: `02-codigo-fuente/scene.jsx`.
 | Front-end | **React** como componentes dentro del monolito (montados sobre vistas Rails; bundling vía esbuild/Vite o equivalente) |
 | Base de datos | **PostgreSQL** |
 | Tiempo real | **ActionCable** (WebSocket) para feed y escena del Hero |
-| Jobs en background | **Sidekiq** o **GoodJob** (emails, certificados PDF, contadores de plazo, sincronizaciones, cobro recurrente) |
+| Jobs en background | **Sidekiq** o **GoodJob** (emails, certificados PDF, contadores de plazo, sincronizaciones) |
 | Email transaccional | **SendGrid** o **AWS SES** vía ActionMailer |
 | Pagos | **Transbank (Webpay Plus / Oneclick)**, **Flow**, **Mercado Pago** |
 | Hosting | AWS / DigitalOcean / Render / Fly.io (con auto-scaling) |
@@ -198,13 +196,12 @@ Referencia de implementación: `02-codigo-fuente/scene.jsx`.
 |---|---|---|---|
 | 1 | **Plazo conciliación transferencias** | 24 h hábiles (Req.) vs 72 h hábiles (Spec) | Definir uno; afecta el contador automático y el SLA visible al donante. |
 | 2 | **Tiempo de publicación en feed (online)** | < 1 min (Req.) vs 2 min (Spec) | < 1 min es alcanzable con ActionCable; usar como objetivo, 2 min como límite aceptable. |
-| 3 | **Pasarelas de pago** | Webpay+Flow+MP (Req.) vs solo MP (Spec) | Confirmar set definitivo; recomendado Webpay Plus + MP (Webpay obligatorio para recurrencia RF-03). |
+| 3 | **Pasarelas de pago** | Webpay+Flow+MP (Req.) vs solo MP (Spec) | Confirmar set definitivo; recomendado Webpay Plus + MP. |
 | 4 | **Texto del mensaje de victoria** | Dos redacciones distintas (ver Sección 3) | Decisión del mandante. |
 | 5 | **Tope máximo de donación** | Sin tope (Req.) vs $5.000.000 por transacción (Spec) | Sin tope de plataforma; respetar límites de cada pasarela. |
 | 6 | **Medio de pago Ley 21.440** | Solo transferencia o también pasarela | Pendiente (Req. §10). |
 | 7 | **Certificado de cierre** | Todos los donantes o desde cierto monto | Pendiente (Req. §10). |
 | 8 | **Textos legales definitivos** | Términos, privacidad, seguridad | Los provee el mandante. |
-| 9 | **Recurrencia mensual** | Presente en Req. (RF-03), ausente en Spec | Se conserva; confirmar mecanismo Webpay (Oneclick/suscripción). |
 
 ---
 
@@ -217,6 +214,18 @@ Referencia de implementación: `02-codigo-fuente/scene.jsx`.
 - **Plazo:** entrega **1 de julio de 2026** (indicado como no negociable).
 - **Garantía:** 30 días de bug-fixing post-lanzamiento.
 - **Código:** repositorio GitHub privado entregable a CBQ.
+
+---
+
+## 11. Fuera de alcance (Out of Scope)
+
+Lo siguiente **no** forma parte del alcance funcional de este desarrollo:
+
+- **Chatbot.** Mencionado en la Especificación Técnica (el proveedor "integra" y CBQ crea el contenido). Queda **fuera de alcance** de esta entrega: no se construye, configura ni integra. De requerirse, se cotiza como desarrollo adicional.
+- **Donación recurrente mensual (suscripción).** Originalmente RF-03 (suscripción mensual vía Webpay Oneclick). Queda **fuera de alcance**: el portal solo procesa donaciones puntuales (única vez) por las tres vías de la Sección 2.2. De requerirse, se cotiza como desarrollo adicional.
+- Cambios de UX/diseño posteriores a la entrega (corresponden a mantención evolutiva, no a este alcance).
+- Nuevas funcionalidades no listadas en la Sección 2 (son desarrollo adicional).
+- Provisión de los textos legales definitivos (términos, privacidad, seguridad): los entrega el mandante.
 
 ---
 
