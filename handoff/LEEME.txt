@@ -1,0 +1,19 @@
+PAQUETE DE COTIZACIÓN — PORTAL "QUILPUÉ RESPONDE"
+Cuerpo de Bomberos de Quilpué · Junio 2026
+
+CONTENIDO:
+- 01-REQUERIMIENTOS-COTIZACION.md ... Documento de requerimientos completo (mapa del sitio, user journey, flujos de donación, requerimientos funcionales RF-01 a RF-14)
+- 02-codigo-fuente/ ................. Código fuente del prototipo React
+    app.jsx ............ Raíz de la aplicación, variantes y configuración
+    sections.jsx ....... Las 9 secciones del sitio (TopBar a Footer)
+    shared.jsx ......... Componentes compartidos: contador, progreso, widget de donación, ticker, pagos
+    scene.jsx .......... Escena animada del Hero (edificio, monedas, bombero) — referencia para RF-10
+    tweaks-panel.jsx ... Panel de ajustes del prototipo (no requerido en producción)
+    sitio-completo-deploy.html ... Build autocontenido tal como está publicado en Vercel
+
+REFERENCIAS EN LÍNEA:
+- Prototipo funcionando: https://mecanicaparaquilpue.vercel.app
+- Diagramas (FigJam):     https://www.figma.com/board/NGP8KLb6yx4uC17DOVmTol/
+
+NOTA: el prototipo simula pagos y feed en vivo (simulateLive). El alcance real
+a cotizar está detallado en las secciones 7 y 8 del documento de requerimientos.
