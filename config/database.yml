@@ -1,0 +1,19 @@
+default: &default
+  adapter: postgresql
+  encoding: unicode
+  pool: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+  host: <%= ENV.fetch("DATABASE_HOST", "db") %>
+  username: <%= ENV.fetch("POSTGRES_USER", "quilpue") %>
+  password: <%= ENV.fetch("POSTGRES_PASSWORD", "quilpue_dev") %>
+
+development:
+  <<: *default
+  database: <%= ENV.fetch("POSTGRES_DB", "quilpue_development") %>
+
+test:
+  <<: *default
+  database: quilpue_test
+
+production:
+  <<: *default
+  database: quilpue_production

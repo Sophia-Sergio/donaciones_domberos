@@ -1,0 +1,9 @@
+.git
+.dockerignore
+node_modules
+tmp
+log
+storage
+handoff
+docs
+.env

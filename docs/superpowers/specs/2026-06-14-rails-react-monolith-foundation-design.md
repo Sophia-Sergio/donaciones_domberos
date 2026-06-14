@@ -20,8 +20,7 @@ this are explicitly deferred to later sub-projects.
 
 ## Decisions
 
-- **Stack:** Ruby 3.4 + Rails 8 (latest stable patch pinned at build time and
-  recorded here once built). All execution in Docker; host Ruby is irrelevant.
+- **Stack:** Ruby 3.4 + Rails 8 (Ruby 3.4.5 + Rails 8.1.3, pinned in the Gemfile). All execution in Docker; host Ruby is irrelevant.
 - **React integration:** `vite_rails` (Vite + HMR), React mounted into a
   Rails-rendered HTML shell — a true monolith, no separate frontend server in
   production.
