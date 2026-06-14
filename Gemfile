@@ -50,6 +50,10 @@ group :development, :test do
 
   gem "rspec-rails"
   gem "factory_bot_rails"
+
+  # Test coverage reporting (Cobertura format for Codecov)
+  gem "simplecov", require: false
+  gem "simplecov-cobertura", require: false
 end
 
 group :development do

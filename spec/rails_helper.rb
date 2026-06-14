@@ -1,3 +1,30 @@
+# SimpleCov MUST be started before loading application code
+require 'simplecov'
+require 'simplecov-cobertura'
+
+SimpleCov.start 'rails' do
+  enable_coverage :branch if respond_to?(:enable_coverage)
+
+  add_filter '/spec/'
+  add_filter '/config/'
+  add_filter '/vendor/'
+  add_filter '/app/channels/application_cable/'
+  add_filter '/db/'
+  add_filter '/lib/tasks/'
+  add_filter '/script/'
+
+  add_group 'Controllers', 'app/controllers'
+  add_group 'Models', 'app/models'
+  add_group 'Channels', 'app/channels'
+
+  formatter SimpleCov::Formatter::MultiFormatter.new([
+    SimpleCov::Formatter::HTMLFormatter,
+    SimpleCov::Formatter::CoberturaFormatter
+  ])
+
+  minimum_coverage ENV.fetch('COVERAGE_THRESHOLD', 70).to_i
+end
+
 # This file is copied to spec/ when you run 'rails generate rspec:install'
 require 'spec_helper'
 ENV['RAILS_ENV'] = 'test'

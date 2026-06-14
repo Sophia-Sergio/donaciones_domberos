@@ -12,7 +12,7 @@ class Campaign < ApplicationRecord
   end
 
   def progress
-    [raised_clp.to_f / goal_clp, 1.0].min
+    [ raised_clp.to_f / goal_clp, 1.0 ].min
   end
 
   def won?

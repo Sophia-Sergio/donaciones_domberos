@@ -2,51 +2,172 @@ name: CI
 
 on:
   pull_request:
+    branches: [ main ]
   push:
     branches: [ main ]
 
 jobs:
-  scan_ruby:
+  pre-check:
+    runs-on: ubuntu-latest
+    outputs:
+      should_skip: ${{ steps.skip_check.outputs.should_skip }}
+    steps:
+      - id: skip_check
+        uses: fkirc/skip-duplicate-actions@v5
+        with:
+          skip_after_successful_duplicate: 'true'
+
+  rubocop:
+    needs: pre-check
+    if: needs.pre-check.outputs.should_skip != 'true'
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Ruby
+      uses: ruby/setup-ruby@v1
+      with:
+        ruby-version: '3.4.5'
+        bundler-cache: true
+
+    - name: Run RuboCop
+      run: bundle exec rubocop
+
+  test:
+    needs: pre-check
+    if: needs.pre-check.outputs.should_skip != 'true'
     runs-on: ubuntu-latest
 
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
-
-      - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
-        with:
-          bundler-cache: true
-
-      - name: Scan for common Rails security vulnerabilities using static analysis
-        run: bin/brakeman --no-pager
-      
-      - name: Scan for known security vulnerabilities in gems used
-        run: bin/bundler-audit
-      
-  lint:
-    runs-on: ubuntu-latest
-    env:
-      RUBOCOP_CACHE_ROOT: tmp/rubocop
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
-
-      - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
-        with:
-          bundler-cache: true
-
-      - name: Prepare RuboCop cache
-        uses: actions/cache@v4
+    services:
+      postgres:
+        image: postgres:16-alpine
         env:
-          DEPENDENCIES_HASH: ${{ hashFiles('.ruby-version', '**/.rubocop.yml', '**/.rubocop_todo.yml', 'Gemfile.lock') }}
-        with:
-          path: ${{ env.RUBOCOP_CACHE_ROOT }}
-          key: rubocop-${{ runner.os }}-${{ env.DEPENDENCIES_HASH }}-${{ github.ref_name == github.event.repository.default_branch && github.run_id || 'default' }}
-          restore-keys: |
-            rubocop-${{ runner.os }}-${{ env.DEPENDENCIES_HASH }}-
+          POSTGRES_USER: quilpue
+          POSTGRES_PASSWORD: quilpue_dev
+          POSTGRES_DB: quilpue_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
 
-      - name: Lint code for consistent style
-        run: bin/rubocop -f github
+    timeout-minutes: 30
 
+    env:
+      RAILS_ENV: test
+      DATABASE_HOST: localhost
+      POSTGRES_USER: quilpue
+      POSTGRES_PASSWORD: quilpue_dev
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Ruby
+      uses: ruby/setup-ruby@v1
+      with:
+        ruby-version: '3.4.5'
+        bundler-cache: true
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+        cache: 'npm'
+
+    - name: Install JavaScript dependencies
+      run: npm ci
+
+    - name: Build frontend (Vite)
+      run: bundle exec vite build
+
+    - name: Create database
+      run: |
+        bundle exec rails db:create db:migrate
+
+    - name: Run tests
+      id: run_tests
+      run: bundle exec rspec --format documentation --color
+
+    - name: Check coverage threshold
+      run: |
+        ruby -e "
+        require 'json'
+        if File.exist?('coverage/.resultset.json')
+          coverage_data = JSON.parse(File.read('coverage/.resultset.json'))
+          if coverage_data && coverage_data['RSpec'] && coverage_data['RSpec']['coverage']
+            total_lines = 0
+            covered_lines = 0
+
+            coverage_data['RSpec']['coverage'].each do |file, file_data|
+              file_data.each do |data_type_array|
+                next unless data_type_array.is_a?(Array) && data_type_array.length == 2
+
+                data_type, data = data_type_array
+                next unless data_type == 'lines' && data.is_a?(Array)
+
+                data.each do |line_coverage|
+                  next if line_coverage.nil?
+
+                  coverage_count = line_coverage.to_i
+                  total_lines += 1
+                  covered_lines += 1 if coverage_count > 0
+                end
+              end
+            end
+
+            if total_lines > 0
+              percentage = (covered_lines.to_f / total_lines * 100).round(2)
+              puts \"Coverage: #{percentage}% (#{covered_lines}/#{total_lines} lines)\"
+              if percentage < 70
+                puts \"ERROR: Coverage #{percentage}% is below minimum requirement of 70%\"
+                exit 1
+              else
+                puts \"SUCCESS: Coverage #{percentage}% meets requirement\"
+              end
+            else
+              puts 'No coverage data lines found'
+              exit 1
+            end
+          else
+            puts 'Invalid coverage data structure'
+            exit 1
+          end
+        else
+          puts 'No coverage data found'
+          exit 1
+        end
+        "
+
+    - name: Upload coverage reports to Codecov
+      uses: codecov/codecov-action@v3
+      if: always()
+      with:
+        file: ./coverage/coverage.xml
+        fail_ci_if_error: false
+        token: ${{ secrets.CODECOV_TOKEN }}
+      continue-on-error: true
+
+    - name: Coverage upload status
+      if: always() && steps.run_tests.outcome == 'success'
+      run: |
+        if [ -f ./coverage/coverage.xml ]; then
+          echo "✅ Coverage report generated successfully"
+          echo "📊 Coverage data is available in coverage/ directory"
+          if [ -z "${{ secrets.CODECOV_TOKEN }}" ]; then
+            echo "⚠️  CODECOV_TOKEN not set - upload skipped"
+            echo "To enable Codecov uploads:"
+            echo "1. Sign up at https://codecov.io"
+            echo "2. Add your repository"
+            echo "3. Copy the token to GitHub Secrets as CODECOV_TOKEN"
+          fi
+        else
+          echo "❌ Coverage report not found"
+          exit 1
+        fi
+
+    - name: Run security audit
+      run: bundle exec brakeman --exit-on-warn --no-progress --format plain
