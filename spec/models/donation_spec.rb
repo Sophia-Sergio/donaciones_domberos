@@ -37,14 +37,28 @@ RSpec.describe Donation do
       create(:donation, campaign:, amount_clp: 10_000)
       expect(campaign.reload).to be_won
     end
+
+    it "excludes post-win donations from raised_clp" do
+      campaign = create(:campaign, goal_clp: 10_000)
+      create(:donation, campaign:, amount_clp: 10_000) # crosses goal -> won
+      expect(campaign.reload).to be_won
+      create(:donation, campaign:, amount_clp: 5_000)  # labeled out_of_campaign
+      expect(campaign.raised_clp).to eq(10_000)
+    end
   end
 
   describe "broadcasting" do
-    it "broadcasts to the donations stream on create" do
-      campaign = create(:campaign)
+    it "broadcasts the donation and campaign totals on create" do
+      campaign = create(:campaign, goal_clp: 1_000_000)
+      donation = nil
       expect {
-        create(:donation, campaign:)
-      }.to have_broadcasted_to("donations")
+        donation = create(:donation, campaign:, amount_clp: 5_000, donor_name: "Sofía")
+      }.to have_broadcasted_to("donations").with { |data|
+        expect(data[:donation][:id]).to eq(donation.id)
+        expect(data[:donation][:name]).to eq("Sofía")
+        expect(data[:campaign][:raised_clp]).to eq(5_000)
+        expect(data[:campaign][:status]).to eq("active")
+      }
     end
   end
 end

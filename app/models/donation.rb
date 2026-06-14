@@ -5,7 +5,7 @@ class Donation < ApplicationRecord
 
   belongs_to :campaign
 
-  validates :amount_clp, numericality: { greater_than_or_equal_to: MIN_AMOUNT }
+  validates :amount_clp, numericality: { only_integer: true, greater_than_or_equal_to: MIN_AMOUNT }
   validates :channel, inclusion: { in: CHANNELS }
   validates :label, inclusion: { in: LABELS }
 
@@ -39,6 +39,7 @@ class Donation < ApplicationRecord
   end
 
   def broadcast_donation
+    campaign.reload
     ActionCable.server.broadcast(
       "donations",
       {
@@ -47,7 +48,7 @@ class Donation < ApplicationRecord
           raised_clp: campaign.raised_clp,
           goal_clp: campaign.goal_clp,
           progress: campaign.progress,
-          status: campaign.reload.status
+          status: campaign.status
         }
       }
     )

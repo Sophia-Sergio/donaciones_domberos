@@ -8,7 +8,7 @@ class Campaign < ApplicationRecord
   validates :status, inclusion: { in: STATUSES }
 
   def raised_clp
-    donations.where(label: "in_campaign").sum(:amount_clp)
+    donations.where(label: Donation::LABELS.first).sum(:amount_clp)
   end
 
   def progress
